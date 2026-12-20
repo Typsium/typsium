@@ -1,82 +1,65 @@
-
-#import "@preview/elembic:1.1.1" as e
-#import "../utility.typ": get-arrow, is-default
+#import "../utility.typ": is-default
 
 #let reaction(
-  children: (),
-  plus-spacing: h(0.4em, weak: true),
-  arrow-spacing: h(0.4em, weak: true),
-  molecule-spacing: sym.space.nobreak,
-  group-spacing-correction: h(-0.3em),
-) = {}
+  children,
+  plus-spacing: auto,
+  arrow-spacing: auto,
+  molecule-spacing: auto,
+  group-spacing-correction: auto,
+) = (
+  kind: "reaction",
+  children: children,
+  plus-spacing: plus-spacing,
+  arrow-spacing: arrow-spacing,
+  molecule-spacing: molecule-spacing,
+  group-spacing-correction: group-spacing-correction,
+)
 
-#let draw-reaction(it) = {
-  let last-type-id = ""
+#let draw-reaction(it, cfg, render-fn) = {
+  let r-cfg = cfg.reaction
+  let plus-spacing = if it.plus-spacing == auto { r-cfg.plus-spacing } else { it.plus-spacing }
+  let arrow-spacing = if it.arrow-spacing == auto { r-cfg.arrow-spacing } else { it.arrow-spacing }
+  let molecule-spacing = if it.molecule-spacing == auto { r-cfg.molecule-spacing } else { it.molecule-spacing }
+  let group-spacing-correction = if it.group-spacing-correction == auto {
+    r-cfg.group-spacing-correction
+  } else {
+    it.group-spacing-correction
+  }
+
+  let last-kind = none
   for child in it.children {
+    let child-kind = if type(child) == dictionary { child.at("kind", default: none) } else { none }
     if child == [+] {
-      it.plus-spacing
+      plus-spacing
       math.plus
-      it.plus-spacing
-    } else {
-      let type-id = e.data(child).eid
-      if type-id == "e_typsium_---_reaction-arrow" {
-        it.arrow-spacing
-        child
-        it.arrow-spacing
-      } // else if type-id == none{
-      //   // it.molecule-spacing
-      //   child
-      //   // it.molecule-spacing
-      // }
-      else if type-id == "e_typsium_---_molecule" {
-        if last-type-id == "e_typsium_---_molecule" or last-type-id == "e_typsium_---_particle" {
-          it.molecule-spacing
-        }
-
-        child
-        let last = e.data(e.data(child).fields.children.last())
-        let last-child-type-id = last.eid
-        let charge = last.fields.at("charge", default: none)
-        let count = last.fields.at("count", default: none)
-        if (
-          last-child-type-id == "e_typsium_---_group"
-            and (not is-default(charge) or (not is-default(count) and count != 1))
-        ) {
-          it.group-spacing-correction
-        }
-      } else if type-id == "e_typsium_---_particle" {
-        if last-type-id == "e_typsium_---_molecule" or last-type-id == "e_typsium_---_particle" {
-          it.molecule-spacing
-        }
-        child
-      } // else if type-id == "e_typsium_---_group"{
-      //    child
-      //    let charge = last.fields.at("charge", default: none)
-      //    let count = last.fields.at("count", default: none)
-      //    if not is-default(charge) or (not is-default(count) and count != 1){
-      //      h(-0.3em)
-      //    }
-      //    }
-      else {
-        child
+      plus-spacing
+    } else if child-kind == "arrow" {
+      arrow-spacing
+      render-fn(child, cfg)
+      arrow-spacing
+    } else if child-kind == "molecule" {
+      if last-kind == "molecule" or last-kind == "particle" {
+        molecule-spacing
       }
+      render-fn(child, cfg)
+      if child.children.len() > 0 {
+        let last-child = child.children.last()
+        if type(last-child) == dictionary and last-child.at("kind", default: none) == "group" {
+          let charge = last-child.at("charge", default: none)
+          let count = last-child.at("count", default: none)
+          if (not is-default(charge) and charge != 0) or (not is-default(count) and count != 1) {
+            group-spacing-correction
+          }
+        }
+      }
+    } else if child-kind == "particle" {
+      if last-kind == "molecule" or last-kind == "particle" {
+        molecule-spacing
+      }
+      render-fn(child, cfg)
+    } else {
+      render-fn(child, cfg)
     }
-    last-type-id = e.data(child).eid
+    last-kind = child-kind
   }
 }
-}
-
-#let reaction = e.element.declare(
-  "reaction",
-  prefix: "typsium",
-
-  display: draw-reaction,
-
-  fields: (
-    e.field("children", e.types.array(content), required: true),
-    e.field("plus-spacing", content, default: h(0.4em, weak: true)),
-    e.field("arrow-spacing", content, default: h(0.4em, weak: true)),
-    e.field("molecule-spacing", content, default: sym.space.nobreak),
-    e.field("group-spacing-correction", content, default: h(-0.3em)),
-  ),
-)

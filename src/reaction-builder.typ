@@ -6,7 +6,6 @@
 #import "model/element-element.typ": element
 #import "model/group-element.typ": group
 #import "model/arrow-element.typ": reaction-arrow
-#import "model/particle-element.typ": particle
 
 #import "tokenizer.typ"
 #import "utility.typ": is-default
@@ -90,11 +89,11 @@
     let node = (kind: token.node.kind)
     let top = parse(token.node.top)
     if top != () {
-      node.top = top.join()
+      node.top = top
     }
     let bottom = parse(token.node.bottom)
     if bottom != () {
-      node.bottom = bottom.join()
+      node.bottom = bottom
     }
     state.output.push(reaction-arrow(..node))
   } else if token.kind == "char" {

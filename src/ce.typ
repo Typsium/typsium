@@ -1,6 +1,8 @@
 #import "reaction-builder.typ": string-to-reaction
 #import "parse-content-intermediate-representation.typ": content-to-reaction
 #import "model/reaction-element.typ": reaction
+#import "config.typ": read-cfg, typsium-cfg-lbl
+#import "render.typ": render-node
 
 #let reaction-localised = {
   context {
@@ -41,19 +43,27 @@
     if type(formula) == str {
       show "*": sym.dot
       let result = string-to-reaction(formula + " ")
-      if result.len() == 1 {
+      let root = if result.len() == 1 {
         result.at(0)
       } else {
         reaction(result)
       }
+      [#context {
+        let cfg = read-cfg(bibliography.title)
+        render-node(root, cfg)
+      }#typsium-cfg-lbl]
     } else if type(formula) == content {
       show "*": sym.dot
       let result = content-to-reaction(formula)
-      if result.len() == 1 {
+      let root = if result.len() == 1 {
         result.at(0)
       } else {
         reaction(result)
       }
+      [#context {
+        let cfg = read-cfg(bibliography.title)
+        render-node(root, cfg)
+      }#typsium-cfg-lbl]
     },
     supplement: if supplement == auto { reaction-localised } else { supplement },
     ..args,

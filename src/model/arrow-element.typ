@@ -1,27 +1,35 @@
-#import "@preview/elembic:1.1.1" as e
-
 #import "../utility.typ": get-arrow
 
 #let reaction-arrow(
   kind: 0,
   top: none,
   bottom: none,
-  size: 100% + 2em,
-) = {}
+  size: auto,
+) = (
+  kind: "arrow",
+  arrow-kind: kind,
+  top: top,
+  bottom: bottom,
+  size: size,
+)
 
-#let draw-arrow(it) = {
-  let base = if it.kind == 8 or it.kind == 9 {
-    it.size = 2em
+#let draw-arrow(it, cfg, render-fn) = {
+  let a-cfg = cfg.arrow
+  let size = if it.size == auto { a-cfg.size } else { it.size }
+  let ak = it.arrow-kind
+
+  let base = if ak == 8 or ak == 9 {
+    let sz = 2em
     //
     // there sadly is no symbol for unequal length harpoon arrows
     // so we have to make it ourselves...
-    let is-right = it.kind == 8
+    let is-right = ak == 8
     math.class("relation", box(
       place(
         bottom + center,
         math.stretch(
           sym.harpoon.lb,
-          size: if is-right { it.size * 0.5 } else { it.size },
+          size: if is-right { sz * 0.5 } else { sz },
         ),
         dy: 0.1em,
       )
@@ -29,44 +37,32 @@
           bottom + center,
           math.stretch(
             sym.harpoon.rt,
-            size: if is-right { it.size } else { it.size * 0.5 },
+            size: if is-right { sz } else { sz * 0.5 },
           ),
           dy: -0.1em,
         ),
-      width: it.size,
+      width: sz,
       height: 0.75em,
-      // fill:blue
     ))
   } else {
     math.stretch(
-      get-arrow(it.kind),
-      size: it.size,
+      get-arrow(ak),
+      size: size,
     )
   }
 
+  let top-val = if it.top != none { it.top } else { a-cfg.top }
+  let bot-val = if it.bottom != none { it.bottom } else { a-cfg.bottom }
+
   math.attach(
     base,
-    t: if it.top == [] { none } else {
+    t: if top-val == [] or top-val == none { none } else {
       show math.equation: set text(size: 0.7em)
-      it.top
+      render-fn(top-val, cfg)
     },
-    b: if it.bottom == [] { none } else {
+    b: if bot-val == [] or bot-val == none { none } else {
       show math.equation: set text(size: 0.7em)
-      it.bottom
+      render-fn(bot-val, cfg)
     },
   )
 }
-
-#let reaction-arrow = e.element.declare(
-  "reaction-arrow",
-  prefix: "typsium",
-
-  display: draw-arrow,
-
-  fields: (
-    e.field("kind", int, default: 0),
-    e.field("top", content, default: none),
-    e.field("bottom", content, default: none),
-    e.field("size", relative, default: 100% + 2em),
-  ),
-)

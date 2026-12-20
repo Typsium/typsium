@@ -1,44 +1,49 @@
-#import "@preview/elembic:1.1.1" as e
-
-// #import "../utils.typ": (
-//   get-arrow,
-// )
-
 #let bond(
   n: 1,
-  length: 2.5em,
-  spacing: 0.3em,
-  stroke: 1pt,
-) = {}
+  kind: 0,
+  length: auto,
+  spacing: auto,
+  stroke: auto,
+  non-covalent-stroke: auto,
+) = (
+  kind: "bond",
+  n: n,
+  bond-kind: kind,
+  length: length,
+  spacing: spacing,
+  stroke: stroke,
+  non-covalent-stroke: non-covalent-stroke,
+)
 
-#let draw-bond(it) = box(
-  // fill:red,
-  height: 0.7em,
-  align(horizon, stack(
-    spacing: it.spacing,
-    ..range(it.n).map(x => line(
-      length: it.length,
-      stroke: if it.kind == x + 1 {
-        it.non-covalent-stroke
-      } else {
-        it.stroke
-      },
+#let draw-bond(it, cfg) = {
+  let b-cfg = cfg.bond
+  let length = if it.length == auto { b-cfg.length } else { it.length }
+  let spacing = if it.spacing == auto { b-cfg.spacing } else { it.spacing }
+  let stroke = if it.stroke == auto { b-cfg.stroke } else { it.stroke }
+  if type(stroke) == dictionary {
+    stroke = (thickness: 0.5pt) + stroke
+  }
+  let non-covalent-stroke = if it.non-covalent-stroke == auto {
+    b-cfg.non-covalent-stroke
+  } else {
+    it.non-covalent-stroke
+  }
+  if type(non-covalent-stroke) == dictionary {
+    non-covalent-stroke = (thickness: 0.5pt, dash: ("dot",)) + non-covalent-stroke
+  }
+
+  box(
+    height: 0.7em,
+    align(horizon, stack(
+      spacing: spacing,
+      ..range(it.n).map(x => line(
+        length: length,
+        stroke: if it.bond-kind == x + 1 {
+          non-covalent-stroke
+        } else {
+          stroke
+        },
+      )),
     )),
-  )),
-)
-
-#let bond = e.element.declare(
-  "bond",
-  prefix: "typsium",
-
-  display: draw-bond,
-
-  fields: (
-    e.field("n", int, default: 1),
-    e.field("kind", int, default: 0),
-    e.field("length", relative, default: 0.5em),
-    e.field("spacing", relative, default: 0.15em),
-    e.field("stroke", e.types.option(stroke), default: (thickness: 0.5pt)),
-    e.field("non-covalent-stroke", e.types.option(stroke), default: (thickness: 0.5pt, dash: ("dot",))),
-  ),
-)
+  )
+}
