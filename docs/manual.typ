@@ -1,7 +1,7 @@
 #import "@preview/tidy:0.4.3"
 #import "@preview/unify:0.8.0": qty
-#import "/src/typsium.typ" as typsium
-#import "/src/typsium.typ": ce
+#import "/src/lib.typ" as typsium
+#import "/src/lib.typ": ce
 // #import "@preview/typsium:0.3.1" as typsium
 #import "template.typ": *
 
@@ -31,7 +31,7 @@ First, we import *typsium*:
 ```
 
 #let docs = tidy.parse-module(
-  read("../src/typsium.typ"),
+  read("../src/lib.typ"),
   name: "Chemical Equations",
   scope: (typsium: typsium),
   preamble: "#import typsium: *\n",

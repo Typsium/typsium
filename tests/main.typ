@@ -1,6 +1,6 @@
 // #import "/src/parse-content-intermediate-representation.typ": content-to-ir
 // #import "/src/parse-formula-intermediate-representation.typ": string-to-ir
-#import "/src/typsium.typ": ce
+#import "/src/lib.typ": ce
 #import "@preview/alchemist:0.1.4": *
 
 // #let ce(body) = display-ir(string-to-ir(body))
