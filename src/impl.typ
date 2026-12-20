@@ -2,4 +2,6 @@
 #import "lexer.typ"
 #import "tokenizer.typ"
 #import "reaction-builder.typ"
+#import "config.typ"
+#import "render.typ"
 #import "utility.typ"

@@ -1,4 +1,3 @@
-#import "@preview/elembic:1.1.1" as e
 #import "../utility.typ": charge-to-content, count-to-content, customizable-attach, is-default
 
 #let symbols = (
@@ -16,18 +15,31 @@
 )
 
 #let particle(
-  symbol: "",
+  symbol,
   count: 1,
   charge: 0,
-  negative-symbol: math.minus,
-  positive-symbol: math.plus,
-  count-spacing: sym.space.nobreak,
-) = {}
+  negative-symbol: auto,
+  positive-symbol: auto,
+  count-spacing: auto,
+) = (
+  kind: "particle",
+  symbol: symbol,
+  count: if count == none { 1 } else { count },
+  charge: if charge == none { 0 } else { charge },
+  negative-symbol: negative-symbol,
+  positive-symbol: positive-symbol,
+  count-spacing: count-spacing,
+)
 
-#let draw-particle(it) = {
+#let draw-particle(it, cfg) = {
+  let p-cfg = cfg.particle
+  let count-spacing = if it.count-spacing == auto { p-cfg.count-spacing } else { it.count-spacing }
+  let negative-symbol = if it.negative-symbol == auto { p-cfg.negative-symbol } else { it.negative-symbol }
+  let positive-symbol = if it.positive-symbol == auto { p-cfg.positive-symbol } else { it.positive-symbol }
+
   let result = count-to-content(it.count)
   if not is-default(result) {
-    result += it.count-spacing
+    result += count-spacing
   }
 
   let base = if type(it.symbol) == str {
@@ -42,26 +54,10 @@
       it.charge,
       radical: false,
       roman: false,
-      negative-symbol: it.negative-symbol,
-      positive-symbol: it.positive-symbol,
+      negative-symbol: negative-symbol,
+      positive-symbol: positive-symbol,
     ),
   )
 
   return result
 }
-
-#let particle = e.element.declare(
-  "particle",
-  prefix: "typsium",
-
-  display: draw-particle,
-
-  fields: (
-    e.field("symbol", e.types.union(str, content), default: none, required: true),
-    e.field("count", e.types.union(int, content), default: 1),
-    e.field("charge", e.types.union(int, content), default: 0),
-    e.field("negative-symbol", content, default: math.minus),
-    e.field("positive-symbol", content, default: math.plus),
-    e.field("count-spacing", content, default: sym.space.nobreak),
-  ),
-)

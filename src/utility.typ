@@ -74,6 +74,10 @@
     if count > 1 {
       return [#count]
     }
+  } else if type(count) == str {
+    if count != "1" {
+      return [#count]
+    }
   } else if type(count) == content {
     if count != [1] {
       return count
@@ -130,6 +134,8 @@
     } else {
       return [#symbol#calc.abs(oxidation)]
     }
+  } else if type(oxidation) == str {
+    return [#oxidation]
   } else if type(oxidation) == content {
     return oxidation
   }
@@ -452,7 +458,10 @@
       sign
     }
   } else if type(charge) == str {
-    charge.replace(".", radical-symbol).replace("-", negative-symbol).replace("+", positive-symbol)
+    show ".": radical-symbol
+    show "-": negative-symbol
+    show "+": positive-symbol
+    show-roman([#charge], roman: roman)
   } else if type(charge) == content {
     show ".": radical-symbol
     show "-": negative-symbol

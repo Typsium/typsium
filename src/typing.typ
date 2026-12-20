@@ -1,13 +1,4 @@
-#import "@preview/elembic:1.1.1" as e: selector
-#import "model/bond-element.typ": bond
-#import "model/arrow-element.typ": reaction-arrow
-#import "model/element-element.typ": element
-#import "model/group-element.typ": group
-#import "model/molecule-element.typ": molecule
-#import "model/reaction-element.typ": reaction
-
-#let fields = e.fields
-#let elembic = e
+#import "config.typ": apply-cfg
 
 /// Use this to modify how elements are displayed.
 #let set-element(
@@ -70,7 +61,7 @@
   /// There are some edge cases where elements may be affecting layout. Turn this option off if you are having issues
   /// -> bool
   affect-layout: true,
-) = e.set_.with(element)(
+) = apply-cfg("element", (
   affect-layout: affect-layout,
   roman-oxidation: roman-oxidation,
   spaced-charge: spaced-charge,
@@ -78,7 +69,7 @@
   radical-symbol: radical-symbol,
   negative-symbol: negative-symbol,
   positive-symbol: positive-symbol,
-)
+))
 
 /// Use this to modify how groups are displayed in your document
 ///```example
@@ -98,10 +89,10 @@
   grow-brackets: false,
   /// Counts and Charges will always stay at the same position by default, Enabling this option will move counts to the bottoms of brackets and move charges to the top of brackets, dependent on bracket depth. this will not look good inside a block paragraph because it affects the layout.
   affect-layout: false,
-) = e.set_.with(group)(
+) = apply-cfg("group", (
   grow-brackets: grow-brackets,
   affect-layout: affect-layout,
-)
+))
 
 /// Use this to permanently modify what gets drawn on top of all arrows. Don't use this if you are looking to add content on top of just one arrow. Use the squared brackets after the arrow instead. These will overwrite the show rule for the specific instance.
 /// ```example
@@ -116,10 +107,10 @@
 #let set-arrow(
   top: none,
   bottom: none,
-) = e.set_.with(reaction-arrow)(
+) = apply-cfg("arrow", (
   top: top,
   bottom: bottom,
-)
+))
 
 /// Use this to modify the way bonds get drawn
 /// ```example
@@ -146,12 +137,12 @@
   stroke: (thickness: 0.5pt),
   /// stroke settings used to draw the non covalent bonds
   non-covalent-stroke: (thickness: 0.5pt, dash: ("dot",)),
-) = e.set_.with(bond)(
+) = apply-cfg("bond", (
   length: length,
   spacing: spacing,
   stroke: stroke,
   non-covalent-stroke: non-covalent-stroke,
-)
+))
 
 /// Use this to modify the way reactions get drawn
 /// ```example
@@ -172,12 +163,12 @@
   molecule-spacing: sym.space.nobreak,
   /// spacing applied so that groups don't have big empty space after them
   group-spacing-correction: h(-0.4em),
-) = e.set_.with(reaction)(
+) = apply-cfg("reaction", (
   plus-spacing: plus-spacing,
   arrow-spacing: arrow-spacing,
   molecule-spacing: molecule-spacing,
   group-spacing-correction: group-spacing-correction,
-)
+))
 
 /// Use this to modify how molecules are displayed in your document
 #let set-molecule(
@@ -186,7 +177,7 @@
   count-spacing: sym.space.nobreak,
   /// spacing applied in front of and behind of bonds
   bond-spacing: h(0.1em),
-) = e.set_.with(molecule)(
+) = apply-cfg("molecule", (
   count-spacing: count-spacing,
   bond-spacing: bond-spacing,
-)
+))

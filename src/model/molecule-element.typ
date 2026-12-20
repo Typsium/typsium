@@ -1,29 +1,39 @@
-#import "@preview/elembic:1.1.1" as e
-#import "../utility.typ": charge-to-content, count-to-content, customizable-attach, is-default
+#import "../utility.typ": count-to-content, is-default
 
 #let molecule(
+  children,
   count: 1,
   aggregation: none,
-  //TODO: add up and down arrows
-  transition: 0,
-  count-spacing: sym.space.nobreak,
-  ..children,
-) = {}
+  transition: none,
+  count-spacing: auto,
+  bond-spacing: auto,
+) = (
+  kind: "molecule",
+  children: children,
+  count: if count == none { 1 } else { count },
+  aggregation: aggregation,
+  transition: transition,
+  count-spacing: count-spacing,
+  bond-spacing: bond-spacing,
+)
 
-#let draw-molecule(it) = {
+#let draw-molecule(it, cfg, render-fn) = {
+  let m-cfg = cfg.molecule
+  let count-spacing = if it.count-spacing == auto { m-cfg.count-spacing } else { it.count-spacing }
+  let bond-spacing = if it.bond-spacing == auto { m-cfg.bond-spacing } else { it.bond-spacing }
+
   let result = count-to-content(it.count)
   if not is-default(result) {
-    result += it.count-spacing
+    result += count-spacing
   }
 
   for child in it.children {
-    let type-id = e.data(child).eid
-    if type-id == "e_typsium_---_bond" {
-      result += it.bond-spacing
-      result += child
-      result += it.bond-spacing
+    if type(child) == dictionary and child.at("kind", default: none) == "bond" {
+      result += bond-spacing
+      result += render-fn(child, cfg)
+      result += bond-spacing
     } else {
-      result += child
+      result += render-fn(child, cfg)
     }
   }
   if not is-default(it.aggregation) {
@@ -35,21 +45,5 @@
       size: 0.75em,
     )
   }
-  // return box(result, fill:green.transparentize(50%), outset: (x:-0.05em))
   return result
 }
-
-#let molecule = e.element.declare(
-  "molecule",
-  prefix: "typsium",
-
-  display: draw-molecule,
-  fields: (
-    e.field("children", e.types.array(content), required: true),
-    e.field("count", e.types.union(int, content), default: 1),
-    e.field("aggregation", e.types.union(str, content), default: none),
-    e.field("transition", e.types.union(int, content), default: none),
-    e.field("count-spacing", content, default: sym.space.nobreak),
-    e.field("bond-spacing", content, default: h(0.1em)),
-  ),
-)

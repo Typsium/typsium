@@ -53,7 +53,7 @@
       charge = -int(charge.replace("-", ""))
     } else if charge == "+" {
       charge = 1
-    } else if charge.replace("+", "").contains(regex("^[0-9]+$")) {
+    } else if charge.replace("+", "").contains(patterns.digits) {
       charge = int(charge.replace("+", ""))
     } else {
       charge = 0
@@ -98,25 +98,53 @@
   ("alpha", "a", 0),
 )
 
+// Keyed by initial character for O(1) lookup: (name, symbol, default-charge, optional-sign-chars).
+// Keep longer prefixes before shorter ones ("muon" before "mu").
+#let particles-by-initial = (
+  p: (
+    ("proton", "p", 1, ()),
+    ("positron", "e", 1, ()),
+    ("photon", "g", 0, ()),
+  ),
+  a: (
+    ("antiproton", "ap", 0, ()),
+    ("antineutrino", "ane", 0, ()),
+    ("antineutron", "an", 0, ()),
+    ("alpha", "a", 0, ()),
+  ),
+  n: (
+    ("neutrino", "ne", 0, ()),
+    ("neutron", "n", 0, ()),
+  ),
+  e: (("electron", "e", -1, ()),),
+  g: (("gamma", "g", 0, ()),),
+  m: (
+    ("muon", "m", 0, ("-",)),
+    ("mu", "m", 0, ("-",)),
+  ),
+  b: (("beta", "b", 0, ("-", "+")),),
+)
+
 #let match-particle(remaining) = {
-  for (name, symbol, charge) in simple-particles {
+  if remaining.len() == 0 { return none }
+  let candidates = particles-by-initial.at(remaining.at(0), default: none)
+  if candidates == none { return none }
+  for (name, symbol, charge, signs) in candidates {
     if remaining.starts-with(name) {
-      return (symbol: symbol, charge: charge, end: name.len())
+      let name-len = name.len()
+      let resolved-charge = charge
+      if signs.len() > 0 and remaining.len() > name-len {
+        let sign = remaining.at(name-len)
+        if sign in signs {
+          resolved-charge = if sign == "-" { -1 } else { 1 }
+        }
+      }
+      return (
+        symbol: symbol,
+        charge: resolved-charge,
+        end: name-len + if resolved-charge != charge { 1 } else { 0 },
+      )
     }
-  }
-  if remaining.starts-with("muon") {
-    let charge = if remaining.len() > 4 { if remaining.at(4) == "-" { -1 } else { 0 } }
-    return (symbol: "m", charge: charge, end: 4 + calc.abs(charge))
-  }
-  if remaining.starts-with("mu") {
-    let charge = if remaining.len() > 2 { if remaining.at(2) == "-" { -1 } else { 0 } }
-    return (symbol: "m", charge: charge, end: 2 + calc.abs(charge))
-  }
-  if remaining.starts-with("beta") {
-    let charge = if remaining.len() > 4 {
-      if remaining.at(4) == "-" { -1 } else if remaining.at(4) == "+" { 1 } else { 0 }
-    } else { 0 }
-    return (symbol: "b", charge: charge, end: 4 + calc.abs(charge))
   }
   none
 }
@@ -194,16 +222,9 @@
   if m == none { return none }
 
   let group-content = m.captures.at(group-capture.content)
-  let kind = if group-content.at(0) == "(" {
-    group-content = group-content.trim(regex("[()]"), repeat: false)
-    0
-  } else if group-content.at(0) == "[" {
-    group-content = group-content.trim(regex("[\[\]]"), repeat: false)
-    1
-  } else if group-content.at(0) == "{" {
-    group-content = group-content.trim(regex("[{}]"), repeat: false)
-    2
-  }
+  let first = group-content.at(0)
+  let kind = if first == "(" { 0 } else if first == "[" { 1 } else if first == "{" { 2 }
+  group-content = group-content.slice(1, group-content.len() - 1)
 
   let parsed = get-count-and-charge(
     m.captures.at(group-capture.count-a),

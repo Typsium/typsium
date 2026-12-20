@@ -1,5 +1,4 @@
 // parse-content-intermediate-representation.typ
-#import "@preview/elembic:1.1.1" as e
 #import "model/molecule-element.typ": molecule
 #import "model/bond-element.typ": bond
 #import "model/reaction-element.typ": reaction
@@ -10,7 +9,7 @@
   arrow-string-to-kind, get-all-children, is-default, is-kind, is-metadata, length, reconstruct-content-from-strings,
   reconstruct-nested-content, roman-to-number, typst-builtin-context, typst-builtin-styled, typst-builtin-symbol,
 )
-#import "patterns.typ": patterns
+#import "patterns.typ": dispatch, patterns
 
 #let get-count-and-charge(count1, count2, charge1, charge2, full-string, templates, index) = {
   let radical = false
@@ -122,7 +121,7 @@
 
   // how agressively should we convert things to elements? always when possible or only when needed?
   if x.at(0) == none and x.at(1) == none and x.at(2) == false and oxidation-number == none and a == none and z == none {
-    if formula.at(element-match.end, default: "").match(regex("[a-z]")) != none {
+    if formula.at(element-match.end, default: "").match(patterns.lowercase-ascii) != none {
       return (false,)
     }
   }
@@ -342,9 +341,13 @@
   let current-molecule-phase = none
   let random-content = 0
 
+  let reaction-bytes = bytes(reaction-string)
+  let total = reaction-string.len()
   let index = 0
-  while remaining.len() > 0 {
-    if remaining.at(0) == "&" {
+  while index < total {
+    let b = reaction-bytes.at(index)
+
+    if b == dispatch.align {
       //flush current molecule
       if current-molecule-children.len() > 0 {
         full-reaction.push(
@@ -366,36 +369,39 @@
       continue
     }
 
-    let bond-match = string-to-bond(remaining, reaction-string, templates, index)
-    if bond-match.at(0) {
-      //flush random content
-      if random-content != 0 {
-        if current-molecule-children.len() == 0 {
-          full-reaction.push(
-            reconstruct-content-from-strings(
-              reaction-string,
-              templates,
-              start: index - random-content,
-              end: index,
-            ),
-          )
-        } else {
-          current-molecule-children.push(
-            reconstruct-content-from-strings(
-              reaction-string,
-              templates,
-              start: index - random-content,
-              end: index,
-            ),
-          )
+    if b in dispatch.bond-content {
+      let bond-match = string-to-bond(remaining, reaction-string, templates, index)
+      if bond-match.at(0) {
+        //flush random content
+        if random-content != 0 {
+          if current-molecule-children.len() == 0 {
+            full-reaction.push(
+              reconstruct-content-from-strings(
+                reaction-string,
+                templates,
+                start: index - random-content,
+                end: index,
+              ),
+            )
+          } else {
+            current-molecule-children.push(
+              reconstruct-content-from-strings(
+                reaction-string,
+                templates,
+                start: index - random-content,
+                end: index,
+              ),
+            )
+          }
+          random-content = 0
         }
-        random-content = 0
-      }
-      //end flush random content
+        //end flush random content
 
-      current-molecule-children.push(bond-match.at(1))
-      remaining = remaining.slice(bond-match.at(2))
-      index += bond-match.at(2)
+        current-molecule-children.push(bond-match.at(1))
+        remaining = remaining.slice(bond-match.at(2))
+        index += bond-match.at(2)
+        continue
+      }
     }
 
     // let math-result = string-to-math(remaining)
@@ -436,11 +442,140 @@
     //   continue
     // }
 
-    let element = string-to-element(remaining, reaction-string, templates, index)
-    if element.at(0) {
-      //flush random content
-      if random-content != 0 {
-        if current-molecule-children.len() == 0 {
+    if (
+      b in dispatch.element-prefix
+        or (b >= dispatch.upper-min and b <= dispatch.upper-max)
+        or (b >= dispatch.lower-min and b <= dispatch.lower-max)
+    ) {
+      let element = string-to-element(remaining, reaction-string, templates, index)
+      if element.at(0) {
+        //flush random content
+        if random-content != 0 {
+          if current-molecule-children.len() == 0 {
+            full-reaction.push(
+              reconstruct-content-from-strings(
+                reaction-string,
+                templates,
+                start: index - random-content,
+                end: index,
+              ),
+            )
+          } else {
+            current-molecule-children.push(
+              reconstruct-content-from-strings(
+                reaction-string,
+                templates,
+                start: index - random-content,
+                end: index,
+              ),
+            )
+          }
+          random-content = 0
+        }
+        //end flush random content
+        current-molecule-children.push(element.at(1))
+        remaining = remaining.slice(element.at(2))
+        index += element.at(2)
+        continue
+      }
+    }
+
+    if b == dispatch.aggregation {
+      let aggregation-match = remaining.match(patterns.aggregation)
+      if aggregation-match != none {
+        //flush random content
+        if random-content != 0 {
+          if current-molecule-children.len() == 0 {
+            full-reaction.push(
+              reconstruct-content-from-strings(
+                reaction-string,
+                templates,
+                start: index - random-content,
+                end: index,
+              ),
+            )
+          } else {
+            current-molecule-children.push(
+              reconstruct-content-from-strings(
+                reaction-string,
+                templates,
+                start: index - random-content,
+                end: index,
+              ),
+            )
+          }
+          random-content = 0
+        }
+        //end flush random content
+
+        current-molecule-phase = reconstruct-content-from-strings(
+          reaction-string,
+          templates,
+          start: index,
+          end: index + aggregation-match.end,
+        )
+        remaining = remaining.slice(aggregation-match.end)
+        index += aggregation-match.end
+
+        //flush current molecule
+        if current-molecule-children.len() > 0 {
+          full-reaction.push(
+            molecule(
+              current-molecule-children,
+              count: current-molecule-count,
+              aggregation: current-molecule-phase,
+            ),
+          )
+          current-molecule-children = ()
+          current-molecule-phase = none
+          current-molecule-count = none
+        }
+        //end flush current molecule
+
+        continue
+      }
+    }
+
+    if b in dispatch.group {
+      let group-match = remaining.match(patterns.group)
+      if group-match != none {
+        let group-content = group-match.captures.at(0)
+        let first = group-content.at(0)
+        let kind = if first == "(" { 0 } else if first == "[" { 1 } else if first == "{" { 2 }
+        group-content = group-content.slice(1, group-content.len() - 1)
+        let x = get-count-and-charge(
+          group-match.captures.at(1),
+          group-match.captures.at(3),
+          group-match.captures.at(2),
+          group-match.captures.at(4),
+          reaction-string,
+          templates,
+          index + group-match.captures.at(0).len(),
+        )
+        // Parse inside-group content with the *same* template mapping.
+        // `string-to-reaction` in this file requires both `reaction-string` and `templates`.
+        // `group-content` is `reaction-string[index..index+group_match.end]` stripped of the outer brackets,
+        // so we slice templates accordingly.
+        let inner-group-start = index + 1
+        let inner-group-end = index + group-match.end - 1
+        let group-children = string-to-reaction(
+          group-content,
+          templates.slice(inner-group-start, inner-group-end),
+          create-molecules: false,
+        )
+
+        current-molecule-children.push(group(children: group-children, kind: kind, count: x.at(0), charge: x.at(1)))
+        remaining = remaining.slice(group-match.end)
+        index += group-match.end
+        continue
+      }
+    }
+
+    if (b >= dispatch.digit-min and b <= dispatch.digit-max) or b >= dispatch.unicode-digit-min {
+      let count-match = remaining.match(patterns.count)
+      if count-match != none {
+        //flush random content
+        if random-content != 0 {
           full-reaction.push(
             reconstruct-content-from-strings(
               reaction-string,
@@ -449,35 +584,48 @@
               end: index,
             ),
           )
-        } else {
-          current-molecule-children.push(
-            reconstruct-content-from-strings(
-              reaction-string,
-              templates,
-              start: index - random-content,
-              end: index,
-            ),
-          )
+          random-content = 0
         }
-        random-content = 0
+        //end flush random content
+
+        current-molecule-count = reconstruct-content-from-strings(
+          reaction-string,
+          templates,
+          start: index,
+          end: index + count-match.end,
+        )
+        current-molecule-count-len = count-match.end
+        remaining = remaining.slice(count-match.end)
+        index += count-match.end
+        continue
       }
-      //end flush random content
-      current-molecule-children.push(element.at(1))
-      remaining = remaining.slice(element.at(2))
-      index += element.at(2)
-      continue
     }
 
-    let aggregation-match = remaining.match(patterns.aggregation)
-    if aggregation-match != none {
-      //flush random content
-      // if current-molecule-count != none{
-      //   random-content += current-molecule-count-len
-      //   current-molecule-count = none
-      //   current-molecule-count-len = 0
-      // }
-      if random-content != 0 {
-        if current-molecule-children.len() == 0 {
+    if b <= dispatch.space or b in dispatch.plus {
+      let plus-match = remaining.match(patterns.reaction-plus)
+      if plus-match != none {
+        //flush current molecule
+        if current-molecule-children.len() > 0 {
+          full-reaction.push(
+            molecule(
+              current-molecule-children,
+              count: current-molecule-count,
+              aggregation: current-molecule-phase,
+            ),
+          )
+          current-molecule-children = ()
+          current-molecule-phase = none
+          current-molecule-count = none
+        }
+        //end flush current molecule
+
+        //flush random content
+        if current-molecule-count != none {
+          random-content += current-molecule-count-len
+          current-molecule-count = none
+          current-molecule-count-len = 0
+        }
+        if random-content != 0 {
           full-reaction.push(
             reconstruct-content-from-strings(
               reaction-string,
@@ -486,8 +634,43 @@
               end: index,
             ),
           )
-        } else {
-          current-molecule-children.push(
+          random-content = 0
+        }
+        //end flush random content
+
+        full-reaction.push([+])
+        remaining = remaining.slice(plus-match.end)
+        index += plus-match.end
+        continue
+      }
+    }
+
+    if b <= dispatch.space or b in dispatch.arrow {
+      let arrow-match = remaining.match(patterns.reaction-arrow)
+      if arrow-match != none {
+        //flush current molecule
+        if current-molecule-children.len() > 0 {
+          full-reaction.push(
+            molecule(
+              current-molecule-children,
+              count: current-molecule-count,
+              aggregation: current-molecule-phase,
+            ),
+          )
+          current-molecule-children = ()
+          current-molecule-phase = none
+          current-molecule-count = none
+        }
+        //end flush current molecule
+
+        //flush random content
+        if current-molecule-count != none {
+          random-content += current-molecule-count-len
+          current-molecule-count = none
+          current-molecule-count-len = 0
+        }
+        if random-content != 0 {
+          full-reaction.push(
             reconstruct-content-from-strings(
               reaction-string,
               templates,
@@ -495,253 +678,49 @@
               end: index,
             ),
           )
+          random-content = 0
         }
-        random-content = 0
-      }
-      //end flush random content
+        //end flush random content
 
-      current-molecule-phase = reconstruct-content-from-strings(
-        reaction-string,
-        templates,
-        start: index,
-        end: index + aggregation-match.end,
-      )
-      remaining = remaining.slice(aggregation-match.end)
-      index += aggregation-match.end
-
-      //flush current molecule
-      if current-molecule-children.len() > 0 {
-        full-reaction.push(
-          molecule(
-            current-molecule-children,
-            count: current-molecule-count,
-            aggregation: current-molecule-phase,
-          ),
-        )
-        current-molecule-children = ()
-        current-molecule-phase = none
-        current-molecule-count = none
-      }
-      //end flush current molecule
-
-      continue
-    }
-
-    let group-match = remaining.match(patterns.group)
-    if group-match != none {
-      //flush random content
-      // if current-molecule-count != none{
-      //   random-content += current-molecule-count-len
-      //   current-molecule-count = none
-      //   current-molecule-count-len = 0
-      // }
-      // if random-content != 0 {
-      //   if current-molecule-children.len() == 0 {
-      //     full-reaction.push(
-      //       reconstruct-content-from-strings(
-      //         reaction-string,
-      //         templates,
-      //         start: index - random-content,
-      //         end: index,
-      //       ),
-      //     )
-      //   } else {
-      //     current-molecule-children.push(
-      //       reconstruct-content-from-strings(
-      //         reaction-string,
-      //         templates,
-      //         start: index - random-content,
-      //         end: index,
-      //       ),
-      //     )
-      //   }
-      //   random-content = 0
-      // }
-      //end flush random content
-
-      let group-content = group-match.captures.at(0)
-      let kind = if group-content.at(0) == "(" {
-        group-content = group-content.trim(regex("[()]"), repeat: false)
-        0
-      } else if group-content.at(0) == "[" {
-        group-content = group-content.trim(regex("[\[\]]"), repeat: false)
-        1
-      } else if group-content.at(0) == "{" {
-        group-content = group-content.trim(regex("[{}]"), repeat: false)
-        2
-      }
-      let x = get-count-and-charge(
-        group-match.captures.at(1),
-        group-match.captures.at(3),
-        group-match.captures.at(2),
-        group-match.captures.at(4),
-        reaction-string,
-        templates,
-        index + group-match.captures.at(0).len(),
-      )
-      // Parse inside-group content with the *same* template mapping.
-      // `string-to-reaction` in this file requires both `reaction-string` and `templates`.
-      // `group-content` is `reaction-string[index..index+group_match.end]` stripped of the outer brackets,
-      // so we slice templates accordingly.
-      let inner-group-start = index + 1
-      let inner-group-end = index + group-match.end - 1
-      let group-children = string-to-reaction(
-        group-content,
-        templates.slice(inner-group-start, inner-group-end),
-        create-molecules: false,
-      )
-
-      current-molecule-children.push(group(children: group-children, kind: kind, count: x.at(0), charge: x.at(1)))
-      remaining = remaining.slice(group-match.end)
-      index += group-match.end
-      continue
-    }
-
-    let count-match = remaining.match(patterns.count)
-    if count-match != none {
-      //flush random content
-      if random-content != 0 {
-        full-reaction.push(
-          reconstruct-content-from-strings(
-            reaction-string,
-            templates,
-            start: index - random-content,
-            end: index,
-          ),
-        )
-        random-content = 0
-      }
-      //end flush random content
-
-      current-molecule-count = reconstruct-content-from-strings(
-        reaction-string,
-        templates,
-        start: index,
-        end: index + count-match.end,
-      )
-      current-molecule-count-len = count-match.end
-      remaining = remaining.slice(count-match.end)
-      index += count-match.end
-      continue
-    }
-
-    let plus-match = remaining.match(patterns.reaction-plus)
-    if plus-match != none {
-      //flush current molecule
-      if current-molecule-children.len() > 0 {
-        full-reaction.push(
-          molecule(
-            current-molecule-children,
-            count: current-molecule-count,
-            aggregation: current-molecule-phase,
-          ),
-        )
-        current-molecule-children = ()
-        current-molecule-phase = none
-        current-molecule-count = none
-      }
-      //end flush current molecule
-
-      //flush random content
-      if current-molecule-count != none {
-        random-content += current-molecule-count-len
-        current-molecule-count = none
-        current-molecule-count-len = 0
-      }
-      if random-content != 0 {
-        full-reaction.push(
-          reconstruct-content-from-strings(
-            reaction-string,
-            templates,
-            start: index - random-content,
-            end: index,
-          ),
-        )
-        random-content = 0
-      }
-      //end flush random content
-
-      full-reaction.push([+])
-      remaining = remaining.slice(plus-match.end)
-      index += plus-match.end
-      continue
-    }
-
-    let arrow-match = remaining.match(patterns.reaction-arrow)
-    if arrow-match != none {
-      //flush current molecule
-      if current-molecule-children.len() > 0 {
-        full-reaction.push(
-          molecule(
-            current-molecule-children,
-            count: current-molecule-count,
-            aggregation: current-molecule-phase,
-          ),
-        )
-        current-molecule-children = ()
-        current-molecule-phase = none
-        current-molecule-count = none
-      }
-      //end flush current molecule
-
-      //flush random content
-      if current-molecule-count != none {
-        random-content += current-molecule-count-len
-        current-molecule-count = none
-        current-molecule-count-len = 0
-      }
-      if random-content != 0 {
-        full-reaction.push(
-          reconstruct-content-from-strings(
-            reaction-string,
-            templates,
-            start: index - random-content,
-            end: index,
-          ),
-        )
-        random-content = 0
-      }
-      //end flush random content
-
-      let kind = arrow-string-to-kind(arrow-match.captures.at(0))
-      let top = none
-      let bottom = none
-      if arrow-match.captures.at(1) != none {
-        top = string-to-reaction(
-          arrow-match.captures.at(1),
-          templates.slice(
-            index + arrow-match.captures.at(0).len() + 2,
-            count: arrow-match.captures.at(1).len() + 2,
-          ),
-        )
-        top = if top.len() == 1 {
-          top.at(0)
-        } else {
-          reaction(top)
+        let kind = arrow-string-to-kind(arrow-match.captures.at(0))
+        let top = none
+        let bottom = none
+        if arrow-match.captures.at(1) != none {
+          top = string-to-reaction(
+            arrow-match.captures.at(1),
+            templates.slice(
+              index + arrow-match.captures.at(0).len(),
+              count: arrow-match.captures.at(1).len(),
+            ),
+          )
+          top = if top.len() == 1 {
+            top.at(0)
+          } else {
+            reaction(top)
+          }
         }
-      }
-      if arrow-match.captures.at(2) != none {
-        bottom = string-to-reaction(
-          arrow-match.captures.at(2),
-          templates.slice(
-            index + arrow-match.captures.at(0).len() + length(arrow-match.captures.at(1)) + 2 + 2,
-            count: arrow-match.captures.at(2).len() + 2,
-          ),
-        )
-        bottom = if bottom.len() == 1 {
-          bottom.at(0)
-        } else {
-          reaction(bottom)
+        if arrow-match.captures.at(2) != none {
+          bottom = string-to-reaction(
+            arrow-match.captures.at(2),
+            templates.slice(
+              index + arrow-match.captures.at(0).len() + length(arrow-match.captures.at(1)) + 2 + 2,
+              count: arrow-match.captures.at(2).len() + 2,
+            ),
+          )
+          bottom = if bottom.len() == 1 {
+            bottom.at(0)
+          } else {
+            reaction(bottom)
+          }
         }
+        full-reaction.push(reaction-arrow(kind: kind, top: top, bottom: bottom))
+        remaining = remaining.slice(arrow-match.end)
+        index += arrow-match.end
+        continue
       }
-      full-reaction.push(reaction-arrow(kind: kind, top: top, bottom: bottom))
-      remaining = remaining.slice(arrow-match.end)
-      index += arrow-match.end
-      continue
     }
 
-    let current-character = remaining.codepoints().at(0)
-    if (current-character == "#" and templates.at(index).len() != 0) {
+    if b == dispatch.hash and templates.at(index).len() != 0 {
       //flush current molecule
       if current-molecule-children.len() > 0 {
         full-reaction.push(
@@ -783,7 +762,7 @@
     }
 
     //TODO: revisit if this is giving good results
-    if remaining.codepoints().at(0) == " " {
+    if b == dispatch.space {
       //flush current molecule
       if current-molecule-children.len() > 0 {
         full-reaction.push(
@@ -800,9 +779,18 @@
       //end flush current molecule
     }
 
-    random-content += current-character.len()
-    remaining = remaining.slice(current-character.len())
-    index += current-character.len()
+    let char-len = if b < dispatch.utf8-1b-max {
+      1
+    } else if b < dispatch.utf8-2b-max {
+      2
+    } else if b < dispatch.utf8-3b-max {
+      3
+    } else {
+      4
+    }
+    random-content += char-len
+    remaining = remaining.slice(char-len)
+    index += char-len
   }
 
   //flush current molecule
@@ -843,19 +831,24 @@
   let templates = ()
   for child in children {
     // let x = type(child)
-    if is-metadata(child) {
-      let elembic-data = e.data(child.value)
-      if e.types.cast(elembic-data, element).at(0) {
+    if (
+      is-metadata(child)
+        and type(child.value) == dictionary
+        and child.value.at("kind", default: none) in ("element", "molecule")
+    ) {
+      let node-kind = child.value.at("kind", default: none)
+      if node-kind == "element" and type(child.value.at("symbol", default: none)) == str {
         let combined = child.value.symbol
-        if child.value.charge != 0 {
+        if child.value.at("charge", default: 0) != 0 {
           combined += "^" + str(child.value.charge)
         }
         full-string += combined
         for value in combined {
           templates.push(())
         }
-      } else if e.types.cast(elembic-data, molecule).at(0) {
+      } else if node-kind == "molecule" and type(child.value.at("formula", default: none)) == str {
         let combined = child.value.formula
+        full-string += combined
         for value in combined {
           templates.push(())
         }
